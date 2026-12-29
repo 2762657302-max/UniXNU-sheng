@@ -2,7 +2,11 @@ name: Runner probe
 on: workflow_dispatch
 permissions: {}
 jobs:
-  probe:
-    runs-on: ubuntu-latest
+  macos26:
+    runs-on: macos-26
     steps:
-      - run: echo hosted-runner-reachable
+      - run: sw_vers
+  macos15:
+    runs-on: macos-15
+    steps:
+      - run: sw_vers
