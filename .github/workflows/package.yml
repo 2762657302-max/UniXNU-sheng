@@ -10,7 +10,7 @@ concurrency:
 jobs:
   package:
     if: github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/v1.1.1-sheng12-secure'
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 240
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -64,27 +64,9 @@ jobs:
 
       - name: tools
         run: |
-          set -euo pipefail
-          export HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
-          # Use the Intel runner's pre-installed LLVM 20, CMake, Ninja and rustup.
-          LLVM_PREFIX=$(brew --prefix llvm@20)
-          test -x "$LLVM_PREFIX/bin/clang"
-          command -v rustup
-          command -v cmake
-          command -v ninja
-          command -v zstd
-          if ! test -x "$(brew --prefix openssl@3)/bin/openssl"; then brew install openssl@3; fi
-          if ! command -v pkg-config; then brew install pkgconf; fi
-          brew install lld@20 dtc bison mtools unifdef glslang
-          LLD_PREFIX=$(brew --prefix lld@20)
-          curl -fsSL --retry 3 https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz -o ipsw.tar.gz
-          echo '8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1  ipsw.tar.gz' | shasum -a 256 -c -
-          mkdir -p ipsw-tool
-          tar -xzf ipsw.tar.gz -C ipsw-tool
-          IPSW_BIN=$(find "$PWD/ipsw-tool" -type f -name ipsw | head -n 1)
-          test -x "$IPSW_BIN"
-          echo "$(dirname "$IPSW_BIN")" >> "$GITHUB_PATH"
-          export PATH="$(dirname "$IPSW_BIN"):$PATH"
+          brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
+          LLVM_PREFIX=$(brew --prefix llvm)
+          LLD_PREFIX=$(brew --prefix lld)
           BISON_PREFIX=$(brew --prefix bison)
           # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
           {
@@ -129,9 +111,9 @@ jobs:
       - name: Install verified age release
         run: |
           set -euo pipefail
-          test "$(uname -m)" = x86_64
-          curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-darwin-amd64.tar.gz -o age.tar.gz
-          echo '1e85787809b37cd1917f67029f47f47ee9c9940545beb1f60e08ee5feac3fade  age.tar.gz' | shasum -a 256 -c -
+          test "$(uname -m)" = arm64
+          curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-darwin-arm64.tar.gz -o age.tar.gz
+          echo '4df1e454ac5385da12332df159e74c1c834cd59aac80dc084d0dcac3a9ce4876  age.tar.gz' | shasum -a 256 -c -
           tar -xzf age.tar.gz age/age
           ./age/age --version
       - name: Build sheng 12 GB and encrypt locally on the runner
