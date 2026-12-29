@@ -1,12 +1,14 @@
 name: Runner probe
-on: workflow_dispatch
-permissions: {}
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/runner-probe.yml
+
 jobs:
-  intel:
-    runs-on: macos-26-intel
+  macos15intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 5
     steps:
-      - run: sw_vers
-  armfree:
-    runs-on: macos-26
-    steps:
-      - run: sw_vers
+      - run: sw_vers && uname -m
