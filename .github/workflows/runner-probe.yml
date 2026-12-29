@@ -1,14 +1,30 @@
-name: Runner probe
-
+name: Runner tool inventory
 on:
   workflow_dispatch:
   push:
-    paths:
-      - .github/workflows/runner-probe.yml
-
+    branches: [main]
+    paths: ['.github/workflows/runner-probe.yml']
+permissions:
+  contents: read
 jobs:
-  macos15intel:
-    runs-on: macos-15-intel
-    timeout-minutes: 5
+  intel-tools:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
     steps:
-      - run: sw_vers && uname -m
+      - name: Inventory
+        run: |
+          uname -a
+          sw_vers
+          xcodebuild -version
+          clang --version || true
+          rustc --version || true
+          rustup toolchain list || true
+          brew --version
+          brew list --versions
+          for p in llvm llvm@20 lld lld@20 dtc mtools bison unifdef glslang ipsw cmake ninja openssl@3 zstd pkgconf; do
+            echo "=== $p ==="
+            brew --prefix "$p" || true
+            if test -d "$(brew --prefix "$p")/bin"; then ls "$(brew --prefix "$p")/bin" | head -80; fi
+          done
+          command -v lld-link || true
+          find /usr/local/Cellar /Applications/Xcode.app -name 'lld-link*' -o -name 'ld64.lld*' 2>/dev/null | head -30 || true
