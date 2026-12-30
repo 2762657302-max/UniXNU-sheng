@@ -5,11 +5,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sheng12-private-v111
+  group: sheng12-dual96-v111
   cancel-in-progress: false
 jobs:
   package:
-    if: github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/v1.1.1-sheng12-secure'
+    if: github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
     runs-on: macos-26
     timeout-minutes: 240
     env:
@@ -44,6 +44,17 @@ jobs:
           path: uefi-sheng
           submodules: false
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: lihaoyun6/Sheng-XNU-DualBooter
+          ref: a41bf057318caa764bdf21229bc4e3ac4f79574f
+          path: dual
+          persist-credentials: false
+      - name: Configure dedicated unixnu partition
+        run: |
+          python3 dual/tools/patch_unixnu_sheng.py device --partition-gib 96 --data-gib 76 --report "$RUNNER_TEMP/geometry.json"
+          git -C device diff --stat
+          git -C device/drivers/ShengUfs diff --stat
       - name: select Xcode
         run: |
           XCODE_DEV=""
@@ -121,7 +132,7 @@ jobs:
         env:
           UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
           UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
-          UNIXNU_DATA_GIB: '210'
+          UNIXNU_DATA_GIB: '76'
           GITHUB_TOKEN: ${{ github.token }}
           RECIPIENT: age1pq1042kzn5unsmpv9dksah32cdrr9a49zskdg588jmvfs9vnaee63qvmx83x6ktv2up6zlwdstrf3tvat82yrqc8jxq82eas2w9fz3g5j9qfs08ctpzcqu9syym03sxcx6825l5v6f2a9sutgazvqs6vlezp0uuq0px89dsaudc9zjy58h3v5p7k4cn5hr4juq3fsjcrxchdrsdpsxa7ahggz9a04afvvve3dgn4yzyzulmlmxr2vm4ajl9du2hew0nj2ce25vcqet3zsu5q2xl4sgnfw22zjsv2dqcwj4u5j37xxe4kj5dsjjg95qjdx8y86w5htm3ryswjysk0qg2zg98d9qgzrc90p330mpw09j9v38e89h3dyq73gc990qpu4qq6z6schhjdgqzvxsus92prnd5lvxczut0y68s32ckgwyuv7tmruyuxxrtc7lh5fy8e4n47cxzm57tfxfep8h7r9u928ql609su888h3a7hgl4jvavnnru8xnks5fcf5f5y3dqmgagmad5wsf5xrz6zr5xrj7aqy0jskwf5wnswgq2hhcwc3xk4s574ef3pnd4aneq9mnpz87dlt8zyg94wkcexfz2kvur28px5243rvcknk9swje9zcqs9wrfvdxq4269a0z977dew39k5x3mp0p5fw3sk5d876q6envmkuven9wmg7f63e2jwczj25fjwy8zajcd7dcm8yvk9nzgqd34h33e5af8r32jv8a9yqj35lewc46s3z0h3qzjlfzcm3pqh5qvqpmpexf62yn3sl4mgv5nhfkzwl6tvq4wj2rrduv3p70r5n8sv2qqnp7hyguqyefymqa3v4xegul5jxcrpsy9r6grjjctw8trwt5fyywksj36nlmvv67qffkey872s7phc79gvpuxlg8xd9ux2v5qdpef8yc7rdapl2qtxtg28gsh6ckl80x0mpjnajahx3h5jszhrf6xx5swhg55k5yyf9wuctwvfg4ylc500fg6jp9k2wq0ngc8rwkdxtzjnvd26ktzdpvg54ydsg64hyaq76y25l03xv7qgrmys3we3zmdtvenfraggxu0x3yyzuz323ypmgvqpklf5h9nrvhf0j229dc7wrc69rq52gumc0ysdq9dem9gw5jmh8340w6khjc45qe3gzue966yxw06eaz4v2pfvyvj9gcj8q3zcnl3vr2ukzq37ju2j9s3zd7p7c8nt6x8yv39qzqm3ytt9deh6gnpwxpad8f4psy535f20vsxjm7rv6th9q0hrjwm3y2cx0g3da3zh2qapdjwm97pds3w70ax66m89gpzdjkrz8zejcwfpcs3h59r5497hxqpyv0wrh95erzzxencnzsh3y0z7pgv9vrhauezk9uyhqmnp9cgg3k8qqqtgd6jvns2c70s3262rf53mdgcpygfle56t3k0kty0z70kxqcxld538cdstq732xxfx40yeuv0vw9tg32rxp4mft7s7lzc75ctpzn50588yjr35w9sg5qejzehrksxq57j8cpdyht326tnyyany04xn7k9gkzpr2k90xwmx46pjtw88e8s08v8gjd3ndsua2gdum7tyayzjqa9chptt9cnszu8g09rzwlcqvt5fwt2x6ap5a39hg2rw2u2g93avcy4fqmk78pa69rm4ggv0vh92a4xzgpz9fgwfhusc6cvk6ucfjhyzugy2rqmv478mtu2qw50qxxrxghamqflgr785hamxqzwqtqv2xlh4zkzeaq8fvzrv289nwy0ty9vd37djgmvf9v259ngy76va2pvkyat27em8dnh0vwdgahkjvamajjfezdkrpq5pqdl4yw35075wehcsn5g29pw952sezahkv7dvype6rhn68hgylp2feplpatmkqmea4aa7jtdmr2kmqqqt2cyaketyu0028uw
         run: |
@@ -130,17 +141,69 @@ jobs:
           test -n "$UNIXNU_LAB_PASSWORD"
           [[ "$UNIXNU_UNIQUE_CHIP_ID" =~ ^[0-9A-Fa-f]{8}$ ]]
           if ! scripts/package.sh --os macos --page-size 16k --ram 12gb --gpu-backend native --unixnu ../UniXNU --uefi ../uefi-sheng --init-data > "$RUNNER_TEMP/build.log" 2>&1; then
-            echo 'Package failed. No private logs or files exported.'
+            "$GITHUB_WORKSPACE/age/age" -r "$RECIPIENT" -o "$RUNNER_TEMP/failure.log.age" "$RUNNER_TEMP/build.log"
+            echo 'Packaging failed, only encrypted diagnostics exported.' 
             exit 1
           fi
           cd ../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos
           cmp boot/boot.img boot/boot-12gb.img
-          tar -czf - boot/boot-12gb.img package.manifest.json runtime/data.dbr runtime/inputs.json payload/payload.img kernel/kernel.macho | "$GITHUB_WORKSPACE/age/age" -r "$RECIPIENT" -o "$RUNNER_TEMP/sheng12.tar.gz.age"
+          tar -czf - boot/boot-12gb.img package.manifest.json runtime/data.dbr runtime/inputs.json payload/payload.img kernel/kernel.macho | "$GITHUB_WORKSPACE/age/age" -r "$RECIPIENT" -o "$RUNNER_TEMP/dual96.tar.gz.age"
+      - name: Publish ciphertext only
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: diagnostics-encrypted
+          path: ${{ runner.temp }}/failure.log.age
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: ignore
       - name: Publish ciphertext only
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: sheng12-encrypted
-          path: ${{ runner.temp }}/sheng12.tar.gz.age
+          name: dual96-encrypted
+          path: ${{ runner.temp }}/dual96.tar.gz.age
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  host-tools:
+    if: github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: lihaoyun6/Sheng-XNU-DualBooter
+          ref: a41bf057318caa764bdf21229bc4e3ac4f79574f
+          path: dual
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: UniXNU/UniXNU
+          ref: 8d507acef18c003e276199af3a72edecf27fa881
+          path: UniXNU
+          persist-credentials: false
+      - name: Compile selector and upstream filesystem helper
+        env:
+          RECIPIENT: age1pq1042kzn5unsmpv9dksah32cdrr9a49zskdg588jmvfs9vnaee63qvmx83x6ktv2up6zlwdstrf3tvat82yrqc8jxq82eas2w9fz3g5j9qfs08ctpzcqu9syym03sxcx6825l5v6f2a9sutgazvqs6vlezp0uuq0px89dsaudc9zjy58h3v5p7k4cn5hr4juq3fsjcrxchdrsdpsxa7ahggz9a04afvvve3dgn4yzyzulmlmxr2vm4ajl9du2hew0nj2ce25vcqet3zsu5q2xl4sgnfw22zjsv2dqcwj4u5j37xxe4kj5dsjjg95qjdx8y86w5htm3ryswjysk0qg2zg98d9qgzrc90p330mpw09j9v38e89h3dyq73gc990qpu4qq6z6schhjdgqzvxsus92prnd5lvxczut0y68s32ckgwyuv7tmruyuxxrtc7lh5fy8e4n47cxzm57tfxfep8h7r9u928ql609su888h3a7hgl4jvavnnru8xnks5fcf5f5y3dqmgagmad5wsf5xrz6zr5xrj7aqy0jskwf5wnswgq2hhcwc3xk4s574ef3pnd4aneq9mnpz87dlt8zyg94wkcexfz2kvur28px5243rvcknk9swje9zcqs9wrfvdxq4269a0z977dew39k5x3mp0p5fw3sk5d876q6envmkuven9wmg7f63e2jwczj25fjwy8zajcd7dcm8yvk9nzgqd34h33e5af8r32jv8a9yqj35lewc46s3z0h3qzjlfzcm3pqh5qvqpmpexf62yn3sl4mgv5nhfkzwl6tvq4wj2rrduv3p70r5n8sv2qqnp7hyguqyefymqa3v4xegul5jxcrpsy9r6grjjctw8trwt5fyywksj36nlmvv67qffkey872s7phc79gvpuxlg8xd9ux2v5qdpef8yc7rdapl2qtxtg28gsh6ckl80x0mpjnajahx3h5jszhrf6xx5swhg55k5yyf9wuctwvfg4ylc500fg6jp9k2wq0ngc8rwkdxtzjnvd26ktzdpvg54ydsg64hyaq76y25l03xv7qgrmys3we3zmdtvenfraggxu0x3yyzuz323ypmgvqpklf5h9nrvhf0j229dc7wrc69rq52gumc0ysdq9dem9gw5jmh8340w6khjc45qe3gzue966yxw06eaz4v2pfvyvj9gcj8q3zcnl3vr2ukzq37ju2j9s3zd7p7c8nt6x8yv39qzqm3ytt9deh6gnpwxpad8f4psy535f20vsxjm7rv6th9q0hrjwm3y2cx0g3da3zh2qapdjwm97pds3w70ax66m89gpzdjkrz8zejcwfpcs3h59r5497hxqpyv0wrh95erzzxencnzsh3y0z7pgv9vrhauezk9uyhqmnp9cgg3k8qqqtgd6jvns2c70s3262rf53mdgcpygfle56t3k0kty0z70kxqcxld538cdstq732xxfx40yeuv0vw9tg32rxp4mft7s7lzc75ctpzn50588yjr35w9sg5qejzehrksxq57j8cpdyht326tnyyany04xn7k9gkzpr2k90xwmx46pjtw88e8s08v8gjd3ndsua2gdum7tyayzjqa9chptt9cnszu8g09rzwlcqvt5fwt2x6ap5a39hg2rw2u2g93avcy4fqmk78pa69rm4ggv0vh92a4xzgpz9fgwfhusc6cvk6ucfjhyzugy2rqmv478mtu2qw50qxxrxghamqflgr785hamxqzwqtqv2xlh4zkzeaq8fvzrv289nwy0ty9vd37djgmvf9v259ngy76va2pvkyat27em8dnh0vwdgahkjvamajjfezdkrpq5pqdl4yw35075wehcsn5g29pw952sezahkv7dvype6rhn68hgylp2feplpatmkqmea4aa7jtdmr2kmqqqt2cyaketyu0028uw
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o age.tar.gz
+          echo '63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tar.gz' | sha256sum -c -
+          tar -xzf age.tar.gz age/age
+          sudo apt-get update -qq
+          sudo apt-get install -y gcc-aarch64-linux-gnu llvm clang
+          make -C dual/firmware/selector test HOST_CC=clang
+          make -C dual selector
+          cp dual/firmware/selector/build/selector.bin .
+          aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror UniXNU/scripts/dual_sys/f2fs-shrink.c -o f2fs-shrink
+          file f2fs-shrink | grep 'ARM aarch64'
+          sha256sum selector.bin f2fs-shrink > SHA256SUMS
+          tar -czf - selector.bin f2fs-shrink SHA256SUMS | ./age/age -r "$RECIPIENT" -o "$RUNNER_TEMP/tools.tar.gz.age"
+      - name: Publish ciphertext only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tools-encrypted
+          path: ${{ runner.temp }}/tools.tar.gz.age
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
