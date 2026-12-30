@@ -62,6 +62,8 @@ jobs:
           python3 dual/tools/patch_unixnu_sheng.py device --partition-gib 96 --data-gib 76 --report "$RUNNER_TEMP/geometry.json"
           git -C device diff --stat
           git -C device/drivers/ShengUfs diff --stat
+          grep -F 'static const char wanted[] = "unixnu";' device/drivers/ShengUfs/RootLayout.h
+          python3 -c 'import json,sys; a=json.load(open(sys.argv[1])); assert (a["unixnu_first_lba"],a["unixnu_last_lba"],a["data_gib"])==(38841088,64006911,76)' "$RUNNER_TEMP/geometry.json"
       - name: select Xcode
         run: |
           XCODE_DEV=""
@@ -150,13 +152,30 @@ jobs:
           command -v zstd
           if ! test -x "$(brew --prefix openssl@3)/bin/openssl"; then brew install openssl@3; fi
           if ! command -v pkg-config; then brew install pkgconf; fi
-          brew install dtc bison mtools unifdef glslang
-          if test -x "$LLVM_PREFIX/bin/lld-link"; then
-            LLD_PREFIX="$LLVM_PREFIX"
-          else
-            brew install lld@20
-            LLD_PREFIX=$(brew --prefix lld@20)
-          fi
+          brew install dtc bison mtools unifdef
+          test -x "$LLVM_PREFIX/bin/lld-link"
+      - name: Verify universal glslang from Khronos
+        if: inputs.job == 'macos-15-intel'
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/KhronosGroup/glslang/releases/download/16.5.0/glslang-16.5.0-macos-universal-release.tar.gz -o glslang.tar.gz
+          echo '0f0b8ae3873d1f182ecd1806cd1a10fee3f9965896a660b7a0bbe6bdd9e1f46d  glslang.tar.gz' | shasum -a 256 -c -
+          mkdir -p glslang
+          tar -xzf glslang.tar.gz -C glslang bin/glslang bin/glslangValidator
+          glslang/bin/glslangValidator --version
+          echo "$PWD/glslang/bin" >> "$GITHUB_PATH"
+      - name: Configure Intel LLVM and verified IPSW utility
+        if: inputs.job == 'macos-15-intel'
+        run: |
+          set -euo pipefail
+          LLVM_PREFIX=$(brew --prefix llvm@18)
+          LLD_PREFIX="$LLVM_PREFIX"
+          mkdir -p "$PWD/native-llvm"
+          for tool in llvm-objcopy llvm-as llvm-nm llvm-objdump llvm-readobj; do
+            test -x "$LLVM_PREFIX/bin/$tool"
+            ln -sf "$LLVM_PREFIX/bin/$tool" "$PWD/native-llvm/$tool"
+          done
+          echo "$PWD/native-llvm" >> "$GITHUB_PATH"
           curl -fsSL --retry 3 https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz -o ipsw.tar.gz
           echo '8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1  ipsw.tar.gz' | shasum -a 256 -c -
           mkdir -p ipsw-tool
@@ -215,6 +234,14 @@ jobs:
           echo '1e85787809b37cd1917f67029f47f47ee9c9940545beb1f60e08ee5feac3fade  age.tar.gz' | shasum -a 256 -c -
           tar -xzf age.tar.gz age/age
           ./age/age --version
+      - name: Check NativeMetal tool discovery without changing Xcode clang
+        if: inputs.job == 'macos-15-intel'
+        run: |
+          set -euo pipefail
+          command -v clang
+          llvm-objcopy --version
+          python3 -c 'import shutil; assert shutil.which("llvm-objcopy")'
+          glslangValidator --version
       - name: Build sheng 12 GB and encrypt locally on the runner
         working-directory: device
         env:
@@ -235,6 +262,7 @@ jobs:
           fi
           cd ../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos
           cmp boot/boot.img boot/boot-12gb.img
+          python3 -c 'from pathlib import Path; import struct; s=Path("runtime/data.dbr").read_bytes(); assert s[:8]==b"DBRDISK1" and struct.unpack_from("<Q",s,16)[0]==(76<<30)' 
           tar -czf - boot/boot-12gb.img package.manifest.json runtime/data.dbr runtime/inputs.json payload/payload.img kernel/kernel.macho | "$GITHUB_WORKSPACE/age/age" -r "$RECIPIENT" -o "$RUNNER_TEMP/dual96.tar.gz.age"
       - name: Publish ciphertext only
         if: failure()
