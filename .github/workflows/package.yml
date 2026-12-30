@@ -8,7 +8,7 @@ on:
         description: Offline checks or build on standard hardware
         required: true
         default: checks
-        options: [checks, macos-26, macos-15, xcode-27]
+        options: [checks, macos-26, macos-15, xcode-27, macos-15-intel]
 permissions:
   contents: read
 concurrency:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   package:
     if: inputs.job != 'checks' && github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
-    runs-on: ${{ inputs.job == 'xcode-27' && 'xcode-27' || inputs.job == 'macos-15' && 'macos-15' || 'macos-26' }}
+    runs-on: ${{ inputs.job == 'macos-15-intel' && 'macos-15-intel' || inputs.job == 'xcode-27' && 'xcode-27' || inputs.job == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 240
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -81,6 +81,7 @@ jobs:
           DEVELOPER_DIR="$XCODE_DEV" xcrun --sdk iphoneos --show-sdk-version
 
       - name: tools
+        if: inputs.job != 'macos-15-intel'
         run: |
           brew install dtc llvm lld cmake mtools ninja bison pkgconf rustup blacktop/tap/ipsw unifdef zstd openssl@3 glslang
           LLVM_PREFIX=$(brew --prefix llvm)
@@ -127,11 +128,91 @@ jobs:
           [ "$ok" = 1 ]
 
       - name: Install verified age release
+        if: inputs.job != 'macos-15-intel'
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
           curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-darwin-arm64.tar.gz -o age.tar.gz
           echo '4df1e454ac5385da12332df159e74c1c834cd59aac80dc084d0dcac3a9ce4876  age.tar.gz' | shasum -a 256 -c -
+          tar -xzf age.tar.gz age/age
+          ./age/age --version
+      - name: Intel tools
+        if: inputs.job == 'macos-15-intel'
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1
+          # Use the Intel runner's pre-installed LLVM 18, CMake, Ninja and rustup.
+          LLVM_PREFIX=$(brew --prefix llvm@18)
+          test -x "$LLVM_PREFIX/bin/clang"
+          command -v rustup
+          command -v cmake
+          command -v ninja
+          command -v zstd
+          if ! test -x "$(brew --prefix openssl@3)/bin/openssl"; then brew install openssl@3; fi
+          if ! command -v pkg-config; then brew install pkgconf; fi
+          brew install dtc bison mtools unifdef glslang
+          if test -x "$LLVM_PREFIX/bin/lld-link"; then
+            LLD_PREFIX="$LLVM_PREFIX"
+          else
+            brew install lld@20
+            LLD_PREFIX=$(brew --prefix lld@20)
+          fi
+          curl -fsSL --retry 3 https://github.com/blacktop/ipsw/releases/download/v3.1.764/ipsw_3.1.764_macOS_x86_64.tar.gz -o ipsw.tar.gz
+          echo '8aee35509bc6798878433923006f846156e83046a12965e37946c3c333e55ec1  ipsw.tar.gz' | shasum -a 256 -c -
+          mkdir -p ipsw-tool
+          tar -xzf ipsw.tar.gz -C ipsw-tool
+          IPSW_BIN=$(find "$PWD/ipsw-tool" -type f -name ipsw | head -n 1)
+          test -x "$IPSW_BIN"
+          echo "$(dirname "$IPSW_BIN")" >> "$GITHUB_PATH"
+          export PATH="$(dirname "$IPSW_BIN"):$PATH"
+          BISON_PREFIX=$(brew --prefix bison)
+          # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
+          {
+            echo "$HOME/.cargo/bin"
+            echo "$BISON_PREFIX/bin"
+          } >> "$GITHUB_PATH"
+          TOOLCHAIN_DIR="$(pwd)/uefi-toolchain"
+          mkdir -p "$TOOLCHAIN_DIR"
+          for name in clang llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+            ln -sf "$LLVM_PREFIX/bin/$name" "$TOOLCHAIN_DIR/$name"
+          done
+          ln -sf "$LLD_PREFIX/bin/lld-link" "$TOOLCHAIN_DIR/lld-link"
+          echo "CLANG_BIN=$TOOLCHAIN_DIR/" >> "$GITHUB_ENV"
+          echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
+          echo "UNIXNU_NATIVEMETAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
+
+          RUST_CHANNEL="stable"
+          if [ -f "NativeMetal/rust-toolchain.toml" ]; then
+            PARSED=$(python3 - <<'PY'
+          import tomllib
+          from pathlib import Path
+          tc = tomllib.loads(Path('NativeMetal/rust-toolchain.toml').read_text()).get('toolchain', {})
+          print(tc.get('channel', 'stable'))
+          PY
+            )
+            [ -n "$PARSED" ] && RUST_CHANNEL="$PARSED"
+          fi
+          rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
+          rustup default "$RUST_CHANNEL"
+
+          # Fail fast, naming the tool, before building.
+          ok=1
+          for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
+                   mformat mcopy ipsw unifdef zstd; do
+            command -v "$t" >/dev/null || { echo "missing tool: $t"; ok=0; }
+          done
+          for t in lld-link llvm-lib llvm-rc llvm-nm llvm-objcopy; do
+            [ -x "$TOOLCHAIN_DIR/$t" ] || { echo "missing LLVM tool: $t"; ok=0; }
+          done
+          [ "$ok" = 1 ]
+
+      - name: Install verified age release for Intel
+        if: inputs.job == 'macos-15-intel'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-darwin-amd64.tar.gz -o age.tar.gz
+          echo '1e85787809b37cd1917f67029f47f47ee9c9940545beb1f60e08ee5feac3fade  age.tar.gz' | shasum -a 256 -c -
           tar -xzf age.tar.gz age/age
           ./age/age --version
       - name: Build sheng 12 GB and encrypt locally on the runner
