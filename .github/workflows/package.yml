@@ -2,15 +2,22 @@ name: package
 # v1.1.1, fixed macOS/16K/12GB first installation, encrypted export only.
 on:
   workflow_dispatch:
+    inputs:
+      job:
+        type: choice
+        description: Offline checks or build on standard hardware
+        required: true
+        default: checks
+        options: [checks, macos-26, macos-15, xcode-27]
 permissions:
   contents: read
 concurrency:
-  group: sheng12-dual96-v111
+  group: sheng12-dual96-v111-${{ inputs.job }}
   cancel-in-progress: false
 jobs:
   package:
-    if: github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
-    runs-on: macos-26
+    if: inputs.job != 'checks' && github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
+    runs-on: ${{ inputs.job == 'xcode-27' && 'xcode-27' || inputs.job == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 240
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -165,8 +172,8 @@ jobs:
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
-  host-tools:
-    if: github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
+  offline-checks:
+    if: inputs.job == 'checks' && github.repository == '2762657302-max/UniXNU-sheng' && github.ref == 'refs/heads/build/dual96-sheng12-secure'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -182,28 +189,10 @@ jobs:
           ref: 8d507acef18c003e276199af3a72edecf27fa881
           path: UniXNU
           persist-credentials: false
-      - name: Compile selector and upstream filesystem helper
-        env:
-          RECIPIENT: age1pq1042kzn5unsmpv9dksah32cdrr9a49zskdg588jmvfs9vnaee63qvmx83x6ktv2up6zlwdstrf3tvat82yrqc8jxq82eas2w9fz3g5j9qfs08ctpzcqu9syym03sxcx6825l5v6f2a9sutgazvqs6vlezp0uuq0px89dsaudc9zjy58h3v5p7k4cn5hr4juq3fsjcrxchdrsdpsxa7ahggz9a04afvvve3dgn4yzyzulmlmxr2vm4ajl9du2hew0nj2ce25vcqet3zsu5q2xl4sgnfw22zjsv2dqcwj4u5j37xxe4kj5dsjjg95qjdx8y86w5htm3ryswjysk0qg2zg98d9qgzrc90p330mpw09j9v38e89h3dyq73gc990qpu4qq6z6schhjdgqzvxsus92prnd5lvxczut0y68s32ckgwyuv7tmruyuxxrtc7lh5fy8e4n47cxzm57tfxfep8h7r9u928ql609su888h3a7hgl4jvavnnru8xnks5fcf5f5y3dqmgagmad5wsf5xrz6zr5xrj7aqy0jskwf5wnswgq2hhcwc3xk4s574ef3pnd4aneq9mnpz87dlt8zyg94wkcexfz2kvur28px5243rvcknk9swje9zcqs9wrfvdxq4269a0z977dew39k5x3mp0p5fw3sk5d876q6envmkuven9wmg7f63e2jwczj25fjwy8zajcd7dcm8yvk9nzgqd34h33e5af8r32jv8a9yqj35lewc46s3z0h3qzjlfzcm3pqh5qvqpmpexf62yn3sl4mgv5nhfkzwl6tvq4wj2rrduv3p70r5n8sv2qqnp7hyguqyefymqa3v4xegul5jxcrpsy9r6grjjctw8trwt5fyywksj36nlmvv67qffkey872s7phc79gvpuxlg8xd9ux2v5qdpef8yc7rdapl2qtxtg28gsh6ckl80x0mpjnajahx3h5jszhrf6xx5swhg55k5yyf9wuctwvfg4ylc500fg6jp9k2wq0ngc8rwkdxtzjnvd26ktzdpvg54ydsg64hyaq76y25l03xv7qgrmys3we3zmdtvenfraggxu0x3yyzuz323ypmgvqpklf5h9nrvhf0j229dc7wrc69rq52gumc0ysdq9dem9gw5jmh8340w6khjc45qe3gzue966yxw06eaz4v2pfvyvj9gcj8q3zcnl3vr2ukzq37ju2j9s3zd7p7c8nt6x8yv39qzqm3ytt9deh6gnpwxpad8f4psy535f20vsxjm7rv6th9q0hrjwm3y2cx0g3da3zh2qapdjwm97pds3w70ax66m89gpzdjkrz8zejcwfpcs3h59r5497hxqpyv0wrh95erzzxencnzsh3y0z7pgv9vrhauezk9uyhqmnp9cgg3k8qqqtgd6jvns2c70s3262rf53mdgcpygfle56t3k0kty0z70kxqcxld538cdstq732xxfx40yeuv0vw9tg32rxp4mft7s7lzc75ctpzn50588yjr35w9sg5qejzehrksxq57j8cpdyht326tnyyany04xn7k9gkzpr2k90xwmx46pjtw88e8s08v8gjd3ndsua2gdum7tyayzjqa9chptt9cnszu8g09rzwlcqvt5fwt2x6ap5a39hg2rw2u2g93avcy4fqmk78pa69rm4ggv0vh92a4xzgpz9fgwfhusc6cvk6ucfjhyzugy2rqmv478mtu2qw50qxxrxghamqflgr785hamxqzwqtqv2xlh4zkzeaq8fvzrv289nwy0ty9vd37djgmvf9v259ngy76va2pvkyat27em8dnh0vwdgahkjvamajjfezdkrpq5pqdl4yw35075wehcsn5g29pw952sezahkv7dvype6rhn68hgylp2feplpatmkqmea4aa7jtdmr2kmqqqt2cyaketyu0028uw
+      - name: Simulate GPT and recovery failures
         run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz -o age.tar.gz
-          echo '63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  age.tar.gz' | sha256sum -c -
-          tar -xzf age.tar.gz age/age
-          sudo apt-get update -qq
-          sudo apt-get install -y gcc-aarch64-linux-gnu llvm clang
-          make -C dual/firmware/selector test HOST_CC=clang
-          make -C dual selector
-          cp dual/firmware/selector/build/selector.bin .
-          aarch64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror UniXNU/scripts/dual_sys/f2fs-shrink.c -o f2fs-shrink
-          file f2fs-shrink | grep 'ARM aarch64'
-          sha256sum selector.bin f2fs-shrink > SHA256SUMS
-          tar -czf - selector.bin f2fs-shrink SHA256SUMS | ./age/age -r "$RECIPIENT" -o "$RUNNER_TEMP/tools.tar.gz.age"
-      - name: Publish ciphertext only
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: tools-encrypted
-          path: ${{ runner.temp }}/tools.tar.gz.age
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
+          set -eu
+          sh -n UniXNU/scripts/dual_sys/twrp.sh
+          python3 UniXNU/scripts/dual_sys/test_dual_sys.py -v
+          cd dual
+          python3 -m unittest discover -s tests -v
